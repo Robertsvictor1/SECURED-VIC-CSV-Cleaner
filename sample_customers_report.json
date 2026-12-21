@@ -1,0 +1,39 @@
+{
+  "input_file": "sample_customers.csv",
+  "output_file": "sample_customers_cleaned.csv",
+  "rows_read": 4,
+  "rows_written": 3,
+  "duplicates_removed": 1,
+  "required_columns": [],
+  "dedupe_columns": [
+    "Client Name",
+    "Phone",
+    "ZIP",
+    "City",
+    "Email"
+  ],
+  "missing_required_counts": {},
+  "changes": {
+    "whitespace_cleaned_cells": 4,
+    "phones_formatted": 2,
+    "zips_formatted": 1
+  },
+  "review_flags": [
+    {
+      "source_row": 3,
+      "type": "duplicate_removed",
+      "details": "Duplicate based on: Client Name, Phone, ZIP, City, Email"
+    },
+    {
+      "source_row": 5,
+      "type": "review",
+      "details": "Check phone: Phone"
+    },
+    {
+      "source_row": 5,
+      "type": "review",
+      "details": "Check US ZIP: ZIP"
+    }
+  ],
+  "note": "No missing values were invented. Review flagged records manually. ZIP formatting assumes US ZIP codes."
+}
