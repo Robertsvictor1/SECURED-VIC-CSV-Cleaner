@@ -1,43 +1,35 @@
-# SECUREDVIC CSV Cleaner MVP
+# SECUREDVIC CSV Cleaner
 
-A **free-to-run, offline Python command-line tool** for cleaning customer or business CSV data. Uses only the Python standard library (Python 3.9+). You can commit this folder to GitHub to demonstrate your automation skills.
+A Python-based data-cleaning and automation tool developed by SECUREDVIC.
 
-## What it does
-- Trims extra spaces in all cells and cleans header whitespace.
-- Removes duplicate rows (matching case-insensitively) using all columns, or your selected columns.
-- Formats recognizable US 10-digit phone numbers and ZIP+4 values.
-- Flags malformed phone/ZIP fields and missing required values without inventing data.
-- Optionally title-cases a few recognized name fields (off by default).
-- Generates a cleaned CSV and a JSON audit report (including source-row review flags).
-- Keeps ZIP codes as text so leading zeros remain intact.
+SECUREDVIC CSV Cleaner helps users organize, standardize, and clean CSV datasets by removing duplicate records, fixing formatting inconsistencies, identifying missing information, and generating detailed cleaning reports.
 
-## Run
-Install Python 3.9 or newer, open a terminal in this folder, then run:
+The project includes a Python command-line tool and a Streamlit-based web interface for easier interaction.
 
-```bash
-python cleaner.py sample_customers.csv --required "Client Name,Email" --dedupe-on "Client Name,Phone"
-```
+## Features
 
-Output: `sample_customers_cleaned.csv` and `sample_customers_report.json`.
+### Data Cleaning
+- Remove duplicate records.
+- Trim unnecessary spaces.
+- Standardize US phone numbers.
+- Format US ZIP codes.
+- Identify missing required information.
+- Flag invalid phone numbers and ZIP codes.
+- Optionally standardize name capitalization.
+- Preserve ZIP codes with leading zeros.
 
-For your own file:
-```bash
-python cleaner.py input.csv -o cleaned.csv --report audit.json --required "Name,Email" --dedupe-on "Email"
-```
+### Data Validation
+- Detect duplicate entries using selected columns.
+- Identify incomplete records.
+- Flag records requiring manual review.
+- Generate JSON reports summarizing cleaning operations.
 
-`--required` and `--dedupe-on` column names must match the CSV headers (after trimming spaces). Omit `--dedupe-on` to compare entire rows. Use `--title-case-names` only for datasets where changing name formatting is acceptable.
-
-## Run tests
-```bash
-python -m unittest test_cleaner.py -v
-```
-
-## Important limitations
-- No automatic address parsing, geocoding, missing ZIP lookup, or email validation.
-- Phone and ZIP formatting assumes US data. Review international entries manually.
-- Deduplicating with non-unique keys (for example, name only) might remove valid records. Keep your original CSV.
-- Report contains original row numbers. It can contain personal information in paths, but does not repeat full person records.
-- This is a local MVP, not a hosted service, production-ready compliance system, or guaranteed income source.
-
-## Monetization idea
-Offer a **human-reviewed CSV cleanup service** using this script, not a promise that the script will fix every record. Start with small, authorized, non-sensitive sample datasets. Quote a fixed price only after inspecting complexity. Do not publish customer data on GitHub.
+### Web Interface
+- Upload CSV files.
+- Preview original datasets.
+- Select columns for duplicate detection.
+- Run cleaning operations with one click.
+- View cleaning statistics.
+- Preview cleaned data.
+- Download cleaned CSV files.
+- Download JSON cleaning reports.
