@@ -12,3 +12,24 @@ private_data/
 
 # Temporary files
 *.tmp
+
+# Development backups
+app_backup.py
+app_before_*.py
+cleaner_backup.py
+cleaner_before_*.py
+cleaner_audit_attempt.py
+
+# Local agents
+.agents/
+
+# Audit test files
+audit_*.csv
+audit_*.json
+
+# Local Excel test files
+*.xlsx
+*.xls
+
+# Generated reports
+*_report.json

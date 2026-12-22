@@ -66,6 +66,7 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
         duplicate_count = 0
         rows_read = 0
         transformations = Counter()
+        change_log = []
         for line_num, original in enumerate(reader, 2):
             if None in original:
                 raise ValueError(f'Row {line_num} contains more values than headers.')
@@ -77,13 +78,32 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
                 value = re.sub(r'\s+', ' ', text).strip()
                 if value != text:
                     transformations['whitespace_cleaned_cells'] += 1
+
+                    change_log.append({
+                        'source_row': line_num,
+                        'column': header,
+                        'original_value': text,
+                        'cleaned_value': value,
+                        'reason': 'Whitespace standardized'
+                    })
+
                 normalized = canon_header(header)
+
                 if normalized in PHONE_HEADERS:
                     revised, invalid = standardize_phone(value)
                     if invalid:
                         issues.append(f'Check phone: {header}')
                     elif revised != value:
                         transformations['phones_formatted'] += 1
+
+                        change_log.append({
+                            'source_row': line_num,
+                            'column': header,
+                            'original_value': value,
+                            'cleaned_value': revised,
+                            'reason': 'Phone number standardized'
+                        })
+
                     value = revised
                 elif normalized in ZIP_HEADERS:
                     revised, invalid = standardize_zip(value)
@@ -91,11 +111,30 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
                         issues.append(f'Check US ZIP: {header}')
                     elif revised != value:
                         transformations['zips_formatted'] += 1
+
+                        change_log.append({
+                            'source_row': line_num,
+                            'column': header,
+                            'original_value': value,
+                            'cleaned_value': revised,
+                            'reason': 'US ZIP code standardized'
+                        })
+
                     value = revised
                 elif title_case and normalized in NAME_HEADERS and value:
                     revised = value.title()
+
                     if revised != value:
                         transformations['names_title_cased'] += 1
+
+                        change_log.append({
+                            'source_row': line_num,
+                            'column': header,
+                            'original_value': value,
+                            'cleaned_value': revised,
+                            'reason': 'Name title-cased (user enabled)'
+                        })
+
                     value = revised
                 row[header] = value
             key_cols = dedupe_on or normalized_headers
@@ -123,7 +162,9 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
               'rows_read': rows_read, 'rows_written': len(outrows),
               'duplicates_removed': duplicate_count, 'required_columns': required,
               'dedupe_columns': key_cols, 'missing_required_counts': dict(missing_counts),
-              'changes': dict(transformations), 'review_flags': flags,
+              'changes': dict(transformations),
+              'change_log': change_log,
+              'review_flags': flags,
               'note': 'No missing values were invented. Review flagged records manually. ZIP formatting assumes US ZIP codes.'}
     report_file.write_text(json.dumps(report, indent=2), encoding='utf-8')
     return report
