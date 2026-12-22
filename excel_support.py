@@ -20,7 +20,11 @@ def get_excel_sheets(file_bytes):
 
 def excel_to_csv(file_bytes, sheet_name, header_row=1):
     """Convert a selected Excel worksheet into CSV data."""
+    if not isinstance(header_row, int) or isinstance(header_row, bool):
+        raise ValueError("Header row must be an integer.")
 
+    if header_row < 1:
+        raise ValueError("Header row must be 1 or greater.")
     workbook = load_workbook(
         io.BytesIO(file_bytes),
         read_only=True,

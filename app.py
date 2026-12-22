@@ -111,9 +111,11 @@ if upload.name.lower().endswith(".xlsx"):
 
         source_bytes = csv_data.encode("utf-8")
 
-        st.success(
-            f"Excel worksheet '{selected_sheet}' loaded successfully!"
+        st.info(
+            f"Excel worksheet '{selected_sheet}' converted. "
+            "Validating column headers..."
         )
+
 
     except Exception as error:
         st.error(f"Unable to read Excel file: {error}")
