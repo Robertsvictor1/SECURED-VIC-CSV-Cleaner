@@ -178,7 +178,13 @@ all_rows = list(reader)
 
 # Use selected columns or all columns
 duplicate_columns = dedupe if dedupe else normalized
-
+if len(duplicate_columns) == 1:
+    st.error(
+        "HIGH-RISK DUPLICATE SETTING: "
+        "You selected only one column for duplicate detection. "
+        "Different records may share the same value. "
+        "Review carefully before approving removal."
+    )
 potential_duplicates = find_duplicate_rows(
     all_rows,
     duplicate_columns,
@@ -212,7 +218,13 @@ if potential_duplicates:
         "I have reviewed the potential duplicates "
         "and approve their removal."
     )
+    if len(duplicate_columns) == 1:
+        high_risk_confirm = st.checkbox(
+            "I understand that using only one column "
+            "may remove legitimate records."
+        )
 
+        confirm_removal = confirm_removal and high_risk_confirm
 else:
     st.success("No potential duplicates detected.")
     confirm_removal = True

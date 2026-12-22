@@ -81,5 +81,51 @@ class CleanerTests(unittest.TestCase):
             )
 
             self.assertEqual(saved_report["change_log"], changes)
+    def test_duplicate_removal_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+
+            source = d / "duplicates.csv"
+            output = d / "cleaned.csv"
+            report_file = d / "report.json"
+
+            source.write_text(
+                "Name,Email,Phone\n"
+                "Alice,alice@example.com,3035550100\n"
+                "Alice,alice@example.com,3035550100\n"
+                "Alice,alice2@example.com,3035550101\n"
+                "Bob,bob@example.com,3035550102\n",
+                encoding="utf-8"
+            )
+
+            report = clean_csv(
+                source,
+                output,
+                report_file,
+                dedupe_on=["Name"]
+            )
+
+            self.assertEqual(report["rows_read"], 4)
+            self.assertEqual(report["rows_written"], 2)
+            self.assertEqual(report["duplicates_removed"], 2)
+
+            duplicate_rows = [
+                flag["source_row"]
+                for flag in report["review_flags"]
+                if flag["type"] == "duplicate_removed"
+            ]
+
+            self.assertEqual(duplicate_rows, [3, 4])
+
+            with output.open(
+                encoding="utf-8-sig",
+                newline=""
+            ) as file:
+                rows = list(csv.DictReader(file))
+
+            self.assertEqual(
+                [row["Name"] for row in rows],
+                ["Alice", "Bob"]
+            )
 if __name__ == '__main__':
     unittest.main()
