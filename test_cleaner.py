@@ -28,6 +28,58 @@ class CleanerTests(unittest.TestCase):
             self.assertEqual(rows[0]['Phone'], '303-555-0100')
             self.assertEqual(rows[1]['ZIP'], '80203-1234')
             self.assertTrue((d/'report.json').exists())
+    def test_detailed_audit_tracking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
 
+            src = d / "audit_input.csv"
+            output = d / "audit_cleaned.csv"
+            report_file = d / "audit_report.json"
+
+            src.write_text(
+                "Client Name,Phone,ZIP\n"
+                " alice jones ,3035550100,802031234\n",
+                encoding="utf-8"
+            )
+
+            report = clean_csv(
+                src,
+                output,
+                report_file,
+                title_case=True
+            )
+
+            changes = report["change_log"]
+
+            self.assertEqual(len(changes), 4)
+
+            expected_reasons = {
+                "Whitespace standardized",
+                "Phone number standardized",
+                "US ZIP code standardized",
+                "Name title-cased (user enabled)"
+            }
+
+            actual_reasons = {
+                change["reason"] for change in changes
+            }
+
+            self.assertEqual(actual_reasons, expected_reasons)
+
+            for change in changes:
+                self.assertEqual(change["source_row"], 2)
+                self.assertIn("column", change)
+                self.assertIn("original_value", change)
+                self.assertIn("cleaned_value", change)
+                self.assertNotEqual(
+                    change["original_value"],
+                    change["cleaned_value"]
+                )
+
+            saved_report = json.loads(
+                report_file.read_text(encoding="utf-8")
+            )
+
+            self.assertEqual(saved_report["change_log"], changes)
 if __name__ == '__main__':
     unittest.main()
