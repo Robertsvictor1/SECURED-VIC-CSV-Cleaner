@@ -64,8 +64,8 @@ def find_duplicate_rows(rows, columns, title_case=False):
 
     return duplicates
 
-st.set_page_config(page_title="SECUREDVIC CSV Cleaner", page_icon="ðŸ§¹", layout="wide")
-st.title("ðŸ§¹ SECUREDVIC CSV Cleaner")
+st.set_page_config(page_title="SECUREDVIC CSV Cleaner", page_icon="🧹", layout="wide")
+st.title("🧹 SECUREDVIC CSV Cleaner")
 st.caption("Clean CSV data, review issues, and download results. Local prototype.")
 st.info("Use sample or authorized data only. This is a local development MVP, not a secure public customer portal.")
 
@@ -146,7 +146,7 @@ except (ValueError, UnicodeDecodeError, csv.Error) as error:
 
 # Allow users to download the unchanged original file
 st.download_button(
-    label="â¬‡ Download Original File",
+    label="Download Original File",
     data=original_file_bytes,
     file_name=original_file_name,
     mime=(
@@ -232,7 +232,7 @@ st.caption("Duplicate records are removed automatically using the selected key. 
 
 input_signature = (source_bytes, tuple(required), tuple(dedupe), title_case)
 if st.button(
-    "ðŸ§¹ Clean CSV",
+    "🧹 Clean CSV",
     type="primary",
     disabled=not confirm_removal
 ):
@@ -250,7 +250,9 @@ if st.button(
         st.session_state.csv_cleaner_result = (input_signature, result_csv, report_copy)
     except (ValueError, UnicodeError, OSError, csv.Error) as error:
         st.error(f"Cleaning failed: {error}")
-
+if st.button("Clear Processed Results"):
+    st.session_state.pop("csv_cleaner_result", None)
+    st.success("Processed results cleared from session memory.")
 saved = st.session_state.get("csv_cleaner_result")
 if saved and saved[0] == input_signature:
     _, cleaned, audit = saved
@@ -263,13 +265,13 @@ if saved and saved[0] == input_signature:
     cleaned_rows = list(csv.DictReader(io.StringIO(cleaned.decode("utf-8-sig"))))
     st.dataframe(cleaned_rows[:10], use_container_width=True, hide_index=True)
     st.subheader("Review report")
-    st.json({"missing_required_counts": audit["missing_required_counts"],
-             "changes": audit["changes"], "review_flags": audit["review_flags"][:100],
-             "total_review_flags": len(audit["review_flags"])})
+    with st.expander("Technical JSON report (click to expand)"):
+        st.json({"missing_required_counts": audit["missing_required_counts"],
+                 "changes": audit["changes"], "review_flags": audit["review_flags"][:100],
+                 "total_review_flags": len(audit["review_flags"])})
+
     st.subheader("Detailed Change Log")
-
     change_log = audit.get("change_log", [])
-
     st.metric("Total Recorded Changes", len(change_log))
 
     if change_log:
@@ -278,17 +280,29 @@ if saved and saved[0] == input_signature:
             use_container_width=True,
             hide_index=True
         )
-
         st.caption(
-            "Showing up to 100 recorded changes. "
-            "Download the JSON report for the complete audit history."
+            "Showing up to 100 recorded changes and review flags. "
+            "Duplicate removals are listed in Review Flags above (not counted as cell edits)."
         )
     else:
         st.info("No data transformations were recorded.")
-    st.caption("Only the first 100 review flags are displayed. The JSON download contains all flags.")
-    st.download_button("â¬‡ Download cleaned CSV", cleaned,
+
+    audit_buf = io.StringIO()
+    audit_fields = ["source_row", "column", "original_value", "cleaned_value", "reason"]
+    audit_writer = csv.DictWriter(audit_buf, fieldnames=audit_fields)
+    audit_writer.writeheader()
+    for entry in change_log:
+        audit_writer.writerow({k: entry.get(k, "") for k in audit_fields})
+    audit_csv_bytes = audit_buf.getvalue().encode("utf-8-sig")
+
+    d1, d2, d3 = st.columns(3)
+    d1.download_button("Download cleaned CSV", cleaned,
                        file_name="securedvic_cleaned.csv", mime="text/csv")
-    st.download_button("â¬‡ Download full JSON report", json.dumps(audit, indent=2),
+    d2.download_button("Download audit log (CSV)", audit_csv_bytes,
+                       file_name="securedvic_audit.csv", mime="text/csv")
+    d3.download_button("Download full JSON report", json.dumps(audit, indent=2),
                        file_name="securedvic_report.json", mime="application/json")
 elif saved:
     st.warning("Options or input changed. Click Clean CSV again to generate updated results.")
+
+
