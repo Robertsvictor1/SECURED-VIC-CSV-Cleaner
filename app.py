@@ -117,8 +117,12 @@ if upload.name.lower().endswith(".xlsx"):
         )
 
 
-    except Exception as error:
-        st.error(f"Unable to read Excel file: {error}")
+    except Exception:
+        st.error(
+            "Unable to read this Excel file. "
+            "Please check that it is a valid .xlsx file, "
+            "select the correct worksheet, and try again."
+        )
         st.stop()
 try:
     text = source_bytes.decode("utf-8-sig")
@@ -255,8 +259,11 @@ if st.button(
             result_csv = output_file.read_bytes()
             report_copy = json.loads(report_file.read_text(encoding="utf-8"))
         st.session_state.csv_cleaner_result = (input_signature, result_csv, report_copy)
-    except (ValueError, UnicodeError, OSError, csv.Error) as error:
-        st.error(f"Cleaning failed: {error}")
+    except (ValueError, UnicodeError, OSError, csv.Error):
+        st.error(
+            "Unable to clean this file. "
+            "Please check the file format and try again."
+        )
 if st.button("Clear Processed Results"):
     st.session_state.pop("csv_cleaner_result", None)
     st.success("Processed results cleared from session memory.")
