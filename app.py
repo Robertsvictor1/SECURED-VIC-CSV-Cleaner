@@ -243,8 +243,15 @@ if st.button(
             output_file = root / "cleaned.csv"
             report_file = root / "report.json"
             input_file.write_bytes(source_bytes)
-            report = clean_csv(input_file, output_file, report_file,
-                               required=required, dedupe_on=dedupe, title_case=title_case)
+            report = clean_csv(
+                input_file,
+                output_file,
+                report_file,
+                required=required,
+                dedupe_on=dedupe,
+                title_case=title_case,
+                approve_duplicate_removal=confirm_removal
+            )
             result_csv = output_file.read_bytes()
             report_copy = json.loads(report_file.read_text(encoding="utf-8"))
         st.session_state.csv_cleaner_result = (input_signature, result_csv, report_copy)

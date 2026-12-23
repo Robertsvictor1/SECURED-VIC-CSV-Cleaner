@@ -3,8 +3,11 @@
 import argparse
 import csv
 import json
+import os
 import re
+import tempfile
 from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
 
 PHONE_HEADERS = {'phone', 'phone number', 'mobile', 'mobile phone', 'telephone', 'contact phone'}
@@ -61,14 +64,25 @@ def parse_cols(text):
 
 def write_audit_csv(change_log, audit_path):
     audit_path.parent.mkdir(parents=True, exist_ok=True)
-    with audit_path.open('w', encoding='utf-8-sig', newline='') as f:
+    with audit_path.open('x', encoding='utf-8-sig', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=AUDIT_FIELDS)
         writer.writeheader()
         for entry in change_log:
             writer.writerow({field: entry.get(field, '') for field in AUDIT_FIELDS})
 
 
-def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case=False, audit_csv=None):
+def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case=False, audit_csv=None, approve_duplicate_removal=False):
+    paths = [Path(source), Path(output), Path(report_file)]
+
+    if audit_csv is not None:
+        paths.append(Path(audit_csv))
+
+    resolved_paths = [path.resolve() for path in paths]
+
+    if len(set(resolved_paths)) != len(resolved_paths):
+        raise ValueError(
+            "Safety error: input, output, report, and audit paths must be different."
+        )
     with source.open('r', encoding='utf-8-sig', newline='') as f:
         snippet = f.read(8192)
         f.seek(0)
@@ -185,13 +199,19 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
             key_cols = dedupe_on or normalized_headers
             key = tuple(row[h].casefold() for h in key_cols)
             if key in seen:
-                duplicate_count += 1
-                flags.append({
-                    'source_row': line_num,
-                    'type': 'duplicate_removed',
-                    'details': 'Duplicate based on: ' + ', '.join(key_cols)
-                })
-                continue
+                if approve_duplicate_removal:
+                    duplicate_count += 1
+                    flags.append({
+                        'source_row': line_num,
+                        'type': 'duplicate_removed',
+                        'details': 'Duplicate based on: ' + ', '.join(key_cols)
+                    })
+                    continue
+                else:
+                    issues.append(
+                        'Potential duplicate preserved: ' + ', '.join(key_cols)
+                    )
+
             seen.add(key)
 
             for h in required:
@@ -202,16 +222,23 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
             outrows.append(row)
             for issue in issues:
                 flags.append({'source_row': line_num, 'type': 'review', 'details': issue})
+    # Prevent accidental overwriting of existing files.
+    destinations = [output, report_file]
 
-    output.parent.mkdir(parents=True, exist_ok=True)
+    if audit_csv is not None:
+        destinations.append(audit_csv)
+
+    for destination in destinations:
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(
+                f"Safety error: destination already exists: {destination}"
+            )
+
+        output.parent.mkdir(parents=True, exist_ok=True)
     report_file.parent.mkdir(parents=True, exist_ok=True)
-    with output.open('w', encoding='utf-8-sig', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=normalized_headers)
-        writer.writeheader()
-        writer.writerows(outrows)
 
-    if audit_csv:
-        write_audit_csv(change_log, audit_csv)
+    if audit_csv is not None:
+        audit_csv.parent.mkdir(parents=True, exist_ok=True)
 
     report = {
         'input_file': str(source),
@@ -226,9 +253,101 @@ def clean_csv(source, output, report_file, required=(), dedupe_on=(), title_case
         'changes': dict(transformations),
         'change_log': change_log,
         'review_flags': flags,
-        'note': 'No missing values were invented. Review flagged records manually. ZIP formatting assumes US ZIP codes. Potential spreadsheet formulas are prefixed with an apostrophe.'
+        'note': (
+            'No missing values were invented. '
+            'Review flagged records manually. '
+            'ZIP formatting assumes US ZIP codes. '
+            'Potential spreadsheet formulas are prefixed '
+            'with an apostrophe.'
+        )
     }
-    report_file.write_text(json.dumps(report, indent=2), encoding='utf-8')
+
+    destinations = [output, report_file]
+
+    if audit_csv is not None:
+        destinations.append(audit_csv)
+
+    with ExitStack() as stack:
+        staged = {}
+
+        # Prepare each file in a temporary directory on
+        # the same filesystem as its final destination.
+        for destination in destinations:
+            temp_dir = Path(
+                stack.enter_context(
+                    tempfile.TemporaryDirectory(
+                        dir=destination.parent
+                    )
+                )
+            )
+
+            staged[destination] = temp_dir / destination.name
+
+        # Prepare cleaned CSV.
+        with staged[output].open(
+            'x',
+            encoding='utf-8-sig',
+            newline=''
+        ) as f:
+            writer = csv.DictWriter(
+                f,
+                fieldnames=normalized_headers
+            )
+            writer.writeheader()
+            writer.writerows(outrows)
+
+        # Prepare audit CSV.
+        if audit_csv is not None:
+            write_audit_csv(
+                change_log,
+                staged[audit_csv]
+            )
+
+        # Prepare JSON report.
+        with staged[report_file].open(
+            'x',
+            encoding='utf-8'
+        ) as f:
+            json.dump(report, f, indent=2)
+
+        # Publish only after all files are prepared.
+        published = []
+
+        try:
+            for destination in destinations:
+                os.link(
+                    staged[destination],
+                    destination
+                )
+
+                # Record file identity for safer rollback.
+                info = destination.stat()
+
+                published.append(
+                    (
+                        destination,
+                        info.st_dev,
+                        info.st_ino
+                    )
+                )
+
+        except Exception:
+            # Best-effort rollback of files created here.
+            for path, device, inode in reversed(published):
+                try:
+                    current = path.stat()
+
+                    if (
+                        current.st_dev == device
+                        and current.st_ino == inode
+                    ):
+                        path.unlink()
+
+                except FileNotFoundError:
+                    pass
+
+            raise
+
     return report
 
 

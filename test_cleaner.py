@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 import json
 import tempfile
 import unittest
@@ -17,7 +17,14 @@ class CleanerTests(unittest.TestCase):
             d = Path(tmp)
             src = d/'input.csv'
             src.write_text('Name,Phone,ZIP,Email\n Alice ,(303) 555-0100,00501,\nAlice,3035550100,00501,\nBob,bad,802031234,b@example.com\n'.replace('\n','\n'))
-            report = clean_csv(src, d/'out.csv', d/'report.json', ['Email'], ['Name', 'Phone'])
+            report = clean_csv(
+                src,
+                d/'out.csv',
+                d/'report.json',
+                ['Email'],
+                ['Name', 'Phone'],
+                approve_duplicate_removal=True
+            )
             self.assertEqual(report['rows_read'], 3)
             self.assertEqual(report['rows_written'], 2)
             self.assertEqual(report['duplicates_removed'], 1)
@@ -102,7 +109,8 @@ class CleanerTests(unittest.TestCase):
                 source,
                 output,
                 report_file,
-                dedupe_on=["Name"]
+                dedupe_on=["Name"],
+                approve_duplicate_removal=True
             )
 
             self.assertEqual(report["rows_read"], 4)
