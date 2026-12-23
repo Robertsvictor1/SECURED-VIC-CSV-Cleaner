@@ -33,3 +33,9 @@ audit_*.json
 
 # Generated reports
 *_report.json
+# Additional local development backups
+cleaner_*_backup.py
+
+# Local dependency vulnerability reports
+security_audit.json
+cleaner_tests_backup_*.py
